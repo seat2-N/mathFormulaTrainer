@@ -3,6 +3,7 @@ import { task, generate, skillsFor } from "./tasks";
 import type { Entry } from "./journal";
 export const modes = {
   training: "Тренировка",
+  oge: "ОГЭ",
   diagnostic: "Диагностика",
   exam: "Контрольная",
   review: "Работа над ошибками",

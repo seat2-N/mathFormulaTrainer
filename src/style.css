@@ -804,3 +804,208 @@ aside .setup {
 .tuning input[type="range"] {
   accent-color: var(--accent);
 }
+.oge {
+  max-width: 760px;
+  margin: auto;
+}
+.oge .row {
+  flex-wrap: wrap;
+}
+.oge h2,
+.insights h3 {
+  margin: 0;
+}
+.oge h3 {
+  margin: 22px 0 0;
+}
+.oge .steps {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+.steps strong {
+  flex: 1;
+  font-size: 14px;
+  color: var(--muted);
+  padding: 10px 0;
+  border-bottom: 3px solid var(--line);
+}
+.steps .current {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.oge .original {
+  overflow-x: auto;
+  margin: 10px 0;
+  padding: 4px;
+}
+.numberLine {
+  display: flex;
+  justify-content: start;
+  font-size: 22px;
+}
+.numberLine input {
+  font: inherit;
+  background: var(--bg);
+  color: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+  width: 50%;
+  padding: 10px;
+}
+.insights {
+  margin: 16px 0 24px;
+}
+.insightGrid,
+.badgeGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.insightGrid article {
+  margin: 0;
+  padding: 18px;
+  font-size: 14px;
+}
+.insightGrid article > small {
+  display: block;
+  margin: 10px 0;
+}
+.plot {
+  display: flex;
+  margin-top: 12px;
+  height: 104px;
+  gap: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.plot button {
+  display: flex;
+  flex: 1;
+  align-items: end;
+  justify-content: center;
+  min-width: 0;
+  padding: 0;
+  border-radius: 4px;
+}
+.plot button > span {
+  display: flex;
+  align-items: end;
+  background: #99adc1;
+  width: 90%;
+  max-width: 30px;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+  min-height: 2px;
+}
+.plot button > span span {
+  display: block;
+  width: 100%;
+  background: var(--accent);
+}
+.legend {
+  font-size: 13px;
+  color: var(--muted);
+}
+.legend:before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--accent);
+  margin-right: 5px;
+}
+.byLevel {
+  display: grid;
+  grid-template-columns: 44px 1fr 85px;
+  align-items: center;
+  gap: 10px;
+  margin: 17px 0;
+}
+.byLevel progress {
+  margin: 0;
+  height: 9px;
+}
+.byLevel span:last-child {
+  text-align: right;
+}
+.awards summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+.badgeGrid > div {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.badgeGrid .earned {
+  background: var(--soft);
+  color: var(--accent);
+}
+.badgeGrid small {
+  display: block;
+  margin-top: 5px;
+}
+@media (min-width: 981px) {
+  .tabs button {
+    padding: 10px 7px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 730px) {
+  .insightGrid,
+  .badgeGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .steps strong {
+    font-size: 13px;
+  }
+  .oge h2 {
+    font-size: 19px;
+  }
+  .oge .row select {
+    max-width: 125px;
+  }
+}
+.history .insightGrid select {
+  width: auto;
+  min-width: 105px;
+}
+.insightGrid .row {
+  flex-wrap: wrap;
+}
+.insightGrid .row h3 {
+  white-space: nowrap;
+}
+.calendar summary {
+  color: var(--accent);
+  font-weight: 600;
+}
+.month {
+  margin: auto;
+  max-width: 440px;
+}
+.dates {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+  margin: 10px 0;
+}
+.dates button {
+  background: var(--card);
+  padding: 10px 0;
+}
+.dates .some {
+  background: var(--soft);
+  color: var(--accent);
+}
+.dates .many {
+  background: var(--accent);
+  color: var(--card);
+}
+.dates button[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}

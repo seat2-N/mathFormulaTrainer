@@ -31,12 +31,12 @@ test("Ввод дроби, журнал, перезагрузка и смена 
   await press("Подсказка");
   await press("Пропустить");
   await press("Прогресс");
-  await expect(page.getByText("Решено 1")).toBeVisible();
+  await expect(page.getByText("Решено 1", { exact: true })).toBeVisible();
   page.once("dialog", (d) => d.accept("Тест"));
   await page.getByLabel("Профиль").selectOption("");
-  await expect(page.getByText("Решено 0")).toBeVisible();
+  await expect(page.getByText("Решено 0", { exact: true })).toBeVisible();
   await page.getByLabel("Профиль").selectOption("Гость");
-  await expect(page.getByText("Решено 1")).toBeVisible();
+  await expect(page.getByText("Решено 1", { exact: true })).toBeVisible();
   await press("Тренировка");
   await expect(page.getByText("Задание 3 из 10")).toBeVisible();
   expect(

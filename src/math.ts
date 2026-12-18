@@ -7,6 +7,7 @@ const limit = (): never => {
 };
 
 export const greekLetters: Record<string, string> = {
+  ρ: "\\rho",
   α: "\\alpha",
   β: "\\beta",
   γ: "\\gamma",
@@ -45,7 +46,7 @@ export function parse(input: string): Expr {
     }
     if (op === "@") return ["/", atom(), atom()];
     if (op === "√") return ["√", atom(), "0"];
-    if (/[a-zA-Zαβγδ]/.test(op)) return op;
+    if (/[a-zA-Zαβγδρ]/.test(op)) return op;
     if (/\d/.test(op)) {
       let n = op;
       while (/\d/.test(s[i] || "")) n += s[i++];
@@ -231,7 +232,7 @@ export function check(q: Problem, input: string) {
     if (add(mul(x.n, y.d), mul(y.n, x.d), -1n).size) return "wrong";
     const allowed = q.nonzero.map((s) => rational(parse(s), []).n);
     if (q.positive)
-      for (const v of q.eq.match(/[a-zA-Zαβγδ]/g) || [])
+      for (const v of q.eq.match(/[a-zA-Zαβγδρ]/g) || [])
         allowed.push(new Map([[v, 1n]]));
     for (const d of ds)
       if (!covered(d, allowed)) {

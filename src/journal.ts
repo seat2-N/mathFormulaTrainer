@@ -1,3 +1,4 @@
+import { validApplied, type AppliedState } from "./applied";
 import { type Plan, validPlan } from "./planner";
 import { type Draft, type Mode, modes, validDraft } from "./exam";
 import { skillsFor } from "./tasks";
@@ -5,6 +6,7 @@ import { type Guide, validGuide } from "./lessons";
 import { formula, type Problem } from "./math";
 export const actions = {
   ok: "Верный ответ",
+  formula: "Формула верна",
   wrong: "Неверный ответ",
   domain: "Ошибка в области определения",
   hint: "Подсказка",
@@ -14,6 +16,7 @@ export const actions = {
 export type Entry = {
   id?: number;
   mode?: Mode;
+  applied?: { topic: number; seed: number; numeric: boolean };
   name: string;
   time: number;
   q: Problem;
@@ -44,9 +47,13 @@ export function groups(rows: Entry[]) {
     const last = items[items.length - 1];
     const hints = items.filter((e) => e.status === "hint").length;
     const solution = items.some((e) => e.status === "solution");
-    const attempts = items.filter((e) =>
-      ["ok", "wrong", "domain"].includes(e.status),
-    ).length;
+    const attempts =
+      last.mode === "oge"
+        ? items.filter((e) =>
+            ["formula", "ok", "wrong", "domain"].includes(e.status),
+          ).length
+        : items.filter((e) => ["ok", "wrong", "domain"].includes(e.status))
+            .length;
     const result: keyof typeof outcomes =
       last.status === "skip"
         ? "skip"
@@ -57,7 +64,7 @@ export function groups(rows: Entry[]) {
             ? "open"
             : solution || hints || last.hints
               ? "assisted"
-              : attempts > 1 || last.attempt > 1
+              : (last.mode !== "oge" && attempts > 1) || last.attempt > 1
                 ? "retry"
                 : "solo";
     return { key, items, last, hints, solution, attempts, result };
@@ -127,6 +134,7 @@ type Session = {
 export type Profile = {
   name: string;
   state: Session | null;
+  oge?: AppliedState | null;
   guide?: Guide | null;
   bridge?: Session | null;
   rows: Entry[];
@@ -150,10 +158,20 @@ export function readBackup(text: string): Profile[] {
     invalid();
   const profiles: Profile[] = copy.profiles;
   const seen = new Set<string>();
-  for (const { name, state, rows, bridge, guide, draft, review } of profiles) {
+  for (const {
+    name,
+    state,
+    rows,
+    bridge,
+    guide,
+    draft,
+    review,
+    oge,
+  } of profiles) {
     if (!str(name) || !name.trim() || seen.has(name) || !Array.isArray(rows))
       invalid();
     seen.add(name);
+    if (oge != null && !validApplied(oge)) invalid();
     if (
       state?.plan !== undefined &&
       !validPlan(state.plan, state.level, state.length)
@@ -186,6 +204,12 @@ export function readBackup(text: string): Profile[] {
     for (const r of rows) {
       if (
         r.name !== name ||
+        (r.applied !== undefined &&
+          (!nat(r.applied.topic) ||
+            r.applied.topic > 3 ||
+            !nat(r.applied.seed) ||
+            r.applied.seed >= 25000 ||
+            typeof r.applied.numeric !== "boolean")) ||
         (r.mode !== undefined &&
           (!str(r.mode) || !Object.hasOwn(modes, r.mode))) ||
         !str(r.session) ||

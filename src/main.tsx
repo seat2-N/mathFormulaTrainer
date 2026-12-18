@@ -1,3 +1,11 @@
+import { Insights } from "./insights";
+import {
+  applied,
+  decimal,
+  numeric,
+  topics,
+  type AppliedState,
+} from "./applied";
 import {
   defaults,
   formats,
@@ -110,7 +118,7 @@ function Editor({
     f.menuItems = [];
     f.value = answer || "";
   }, []);
-  const letters = [...new Set(q.eq.match(/[a-zαβγδ]/g))].filter(
+  const letters = [...new Set(q.eq.match(/[a-zA-Zαβγδρ]/g))].filter(
     (v) => v !== q.target,
   );
   function enter(k: string) {
@@ -765,6 +773,7 @@ function Backups({
         selected.map(async (name) => ({
           name,
           state: JSON.parse(localStorage.getItem("session:" + name) || "null"),
+          oge: JSON.parse(localStorage.getItem("oge:" + name) || "null"),
           draft: JSON.parse(localStorage.getItem("draft:" + name) || "null"),
           review: JSON.parse(localStorage.getItem("review:" + name) || "null"),
           guide: JSON.parse(localStorage.getItem("guide:" + name) || "null"),
@@ -825,6 +834,7 @@ function Backups({
             for (const [prefix, value] of [
               ["session:", p.state],
               ["guide:", p.guide],
+              ["oge:", p.oge],
               ["draft:", p.draft],
               ["review:", p.review],
               ["bridge:", p.bridge],
@@ -896,7 +906,8 @@ function Timeline({ group: g }: { group: Group }) {
           Выразить <MathText s={r.q.target} />
         </div>
         <small>
-          Попыток {g.attempts} · Подсказок {g.hints}
+          {r.mode === "oge" ? "Проверок" : "Попыток"} {g.attempts} · Подсказок{" "}
+          {g.hints}
           {g.solution ? " · Открыт разбор" : ""}
         </small>
       </summary>
@@ -907,6 +918,11 @@ function Timeline({ group: g }: { group: Group }) {
         {g.items.map((e, i) => (
           <li key={e.id}>
             <time>{new Date(e.time).toLocaleTimeString("ru")}</time>{" "}
+            {e.applied?.numeric
+              ? "Вычисление · "
+              : e.applied && e.status !== "formula"
+                ? "Формула · "
+                : ""}
             {actions[e.status]}
             {e.status === "hint" && (
               <>
@@ -923,14 +939,16 @@ function Timeline({ group: g }: { group: Group }) {
                 )}
               </>
             )}
-            {["ok", "wrong", "domain"].includes(e.status) && (
+            {["ok", "wrong", "domain", "formula"].includes(e.status) && (
               <div>
-                <MathText s={r.q.target} /> = <Answer s={e.input} />
+                <MathText s={r.q.target} /> ={" "}
+                {e.applied?.numeric ? e.input : <Answer s={e.input} />}
               </div>
             )}
           </li>
         ))}
       </ol>
+      {g.result !== "open" && <AppliedResult entry={r} />}
       {(g.result !== "open" || g.solution) && (
         <p>
           Ответ <MathText s={r.q.target + "=" + r.q.answer} />
@@ -1094,6 +1112,7 @@ function History(props: {
         <span>Неверно {total("missed")}</span>
         <span>Не завершено {total("open")}</span>
       </div>
+      <Insights all={all} data={data} until={until} />
       <h3>Журнал · {data.length}</h3>
       {error
         ? "Не удалось прочитать журнал."
@@ -1726,6 +1745,283 @@ function Tests({ name }: { name: string }) {
   );
 }
 
+function newOge(topic = 0): AppliedState {
+  return {
+    topic,
+    seed: Math.floor(Math.random() * 25000),
+    index: 0,
+    session: crypto.randomUUID(),
+    stage: "formula",
+    tries: 0,
+    calculations: 0,
+    formula: "",
+    number: "",
+    help: false,
+    skipped: false,
+  };
+}
+function Oge({ name }: { name: string }) {
+  const key = "oge:" + name;
+  const [s, set] = useState<AppliedState>(
+    () => JSON.parse(localStorage.getItem(key) || "null") ?? newOge(),
+  );
+  const [note, say] = useState("");
+  const [saving, lock] = useState(false);
+  const field = useRef<MathfieldElement>(null);
+  const item = applied(s.topic, s.index, s.seed);
+  const { q, context, unit, given, value, substitution } = item;
+  const done = s.stage === "done";
+  const calculation = s.stage === "number";
+  useEffect(() => {
+    localStorage.setItem(key, JSON.stringify(s));
+  }, [key, s]);
+  async function record(
+    status: Entry["status"],
+    next: AppliedState,
+    feedback = "",
+  ) {
+    if (saving) return;
+    lock(true);
+    try {
+      await events.add({
+        name,
+        mode: "oge",
+        q,
+        time: Date.now(),
+        session: s.session,
+        index: s.index,
+        status,
+        attempt: Math.max(next.tries, next.calculations),
+        input: calculation ? s.number : s.formula,
+        hints: Number(s.help),
+        applied: { topic: s.topic, seed: s.seed, numeric: calculation },
+      });
+      localStorage.setItem(key, JSON.stringify(next));
+      set(next);
+      say(feedback);
+    } catch {
+      say("Не удалось сохранить результат. Проверь доступ к памяти браузера.");
+    } finally {
+      lock(false);
+    }
+  }
+  async function submit() {
+    if (done || saving) return;
+    if (calculation) {
+      const r = numeric(s.number, value);
+      if (r === "invalid")
+        return say(
+          "Введи число без единиц измерения. Дробную часть можно отделить запятой.",
+        );
+      await record(
+        r,
+        {
+          ...s,
+          calculations: s.calculations + 1,
+          stage: r === "ok" ? "done" : "number",
+        },
+        r === "wrong"
+          ? "Формула верна. Перепроверь подстановку и вычисления."
+          : "",
+      );
+    } else {
+      const result = check(q, field.current?.value || "");
+      if (result !== "ok" && result !== "wrong" && result !== "domain")
+        return say(messages[result]);
+      await record(
+        result === "ok" ? "formula" : result,
+        {
+          ...s,
+          formula: field.current!.value,
+          tries: s.tries + 1,
+          stage: result === "ok" ? "number" : "formula",
+        },
+        result === "ok" ? "" : messages[result],
+      );
+    }
+  }
+  async function changeTopic(topic: number) {
+    if (!done && (s.tries || s.formula || s.help)) {
+      if (
+        !confirm(
+          "Перейти к другой теме? Текущее задание будет отмечено как пропущенное.",
+        )
+      )
+        return;
+      await record("skip", newOge(topic));
+    } else {
+      set(newOge(topic));
+      say("");
+    }
+  }
+  return (
+    <section className="oge" inert={saving}>
+      <div className="row">
+        <h2>Формулы на ОГЭ</h2>
+        <select
+          aria-label="Тема ОГЭ"
+          value={s.topic}
+          onChange={(e) => changeTopic(+e.target.value)}
+        >
+          {topics.map((t, i) => (
+            <option key={t} value={i}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </div>
+      <small>Авторские задачи для подготовки к заданию № 12</small>
+      <h3>
+        {s.index + 1}. {q.skill}
+      </h3>
+      <p>{context}</p>
+      {!done && (
+        <div className="steps">
+          <strong className={!calculation ? "current" : ""}>
+            1. Вырази букву
+          </strong>
+          <strong className={calculation ? "current" : ""}>
+            2. Подставь числа
+          </strong>
+        </div>
+      )}
+      {s.stage === "formula" ? (
+        <Editor
+          key={s.session + s.index}
+          field={field}
+          q={q}
+          answer={s.formula}
+          solved={false}
+          submit={submit}
+          onChange={(formula) => {
+            set((p) => ({ ...p, formula }));
+            say("");
+          }}
+        />
+      ) : (
+        <>
+          {calculation && (
+            <p className="good">Формула верна. Теперь вычисли ответ.</p>
+          )}
+          <div className="paper">
+            <div className="original">
+              <MathText s={q.eq} />
+            </div>
+            <div className="original">
+              <MathText s={q.target + "=" + q.answer} />
+            </div>
+          </div>
+          <p>
+            Дано{" "}
+            {Object.entries(given).map(([v, n], i) => (
+              <span key={v}>
+                {i ? ", " : ""}
+                <MathText s={v + "=" + n} />
+              </span>
+            ))}
+          </p>
+          {calculation && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void submit();
+              }}
+            >
+              <label className="numberLine">
+                <MathText s={q.target} />=
+                <input
+                  autoFocus
+                  aria-label="Числовой ответ"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={s.number}
+                  onChange={(e) => {
+                    set({ ...s, number: e.target.value });
+                    say("");
+                  }}
+                />
+                {unit}
+              </label>
+            </form>
+          )}
+        </>
+      )}
+      <div role="status" className="notice">
+        {note}
+      </div>
+      {done ? (
+        <>
+          <p className={s.skipped ? "notice" : "good"}>
+            {s.skipped ? "Задание пропущено." : "Верно! Оба этапа пройдены."}
+          </p>
+          <p className="original">
+            <MathText s={q.target + "=" + substitution} /> = {decimal(value)}{" "}
+            {unit}
+          </p>
+          <button
+            className="primary"
+            onClick={() => {
+              set({
+                ...newOge(s.topic),
+                index: s.index + 1,
+                seed: s.seed,
+                session: s.session,
+              });
+              say("");
+            }}
+          >
+            Следующая задача
+          </button>
+        </>
+      ) : (
+        <div className="actions">
+          <button className="primary" onClick={submit}>
+            {calculation ? "Проверить число" : "Проверить формулу"}
+          </button>
+          {!s.help && (
+            <button onClick={() => record("solution", { ...s, help: true })}>
+              Разбор
+            </button>
+          )}
+          <button
+            onClick={() =>
+              record("skip", { ...s, stage: "done", skipped: true })
+            }
+          >
+            Пропустить
+          </button>
+        </div>
+      )}
+      {(s.help || s.skipped) && (
+        <article>
+          <strong>
+            Как выразить <MathText s={q.target} />
+          </strong>
+          {q.steps.map((t, i) => (
+            <p key={i}>{i % 2 ? <MathText s={t} /> : t}</p>
+          ))}
+          <MathText s={q.target + "=" + q.answer} />
+          {calculation && (
+            <p>
+              Подстановка <MathText s={q.target + "=" + substitution} />
+            </p>
+          )}
+        </article>
+      )}
+    </section>
+  );
+}
+function AppliedResult({ entry: r }: { entry: Entry }) {
+  if (!r.applied) return null;
+  const a = applied(r.applied.topic, r.index, r.applied.seed);
+  return (
+    <p>
+      Подстановка <MathText s={r.q.target + "=" + a.substitution} /> ={" "}
+      {decimal(a.value)} {a.unit}
+    </p>
+  );
+}
+
 function App() {
   const [names, list] = useState<string[]>(() =>
     JSON.parse(localStorage.names || '["Гость"]'),
@@ -1756,6 +2052,7 @@ function App() {
               "Обучение",
               "Числа → Буквы",
               "Теория",
+              "ОГЭ",
               "Проверка",
               "Прогресс",
             ].map((t) => (
@@ -1795,6 +2092,7 @@ function App() {
         {(tab === "Обучение" || tab === "Теория") && (
           <Learn key={name} name={name} theory={tab === "Теория"} go={open} />
         )}
+        {tab === "ОГЭ" && <Oge key={name} name={name} />}
         {tab === "Проверка" && <Tests key={name} name={name} />}
         {tab === "Прогресс" && (
           <History
