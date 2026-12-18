@@ -1,0 +1,27 @@
+{
+  "name": "math-formula-trainer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run src",
+    "preview": "vite preview --host 127.0.0.1",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "dexie": "^4.2.0",
+    "mathlive": "^0.108.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9",
+    "vite": "^7",
+    "vitest": "^4"
+  }
+}
