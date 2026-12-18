@@ -93,3 +93,47 @@ test("Квадрат относится ко всей дроби, в том чи
   expect(check(q, "\\frac{m}{}x")).toBe("input");
   expect(check(q, "\\frac{}{x}")).toBe("input");
 });
+
+import { lessons, tracks, bridge } from "./lessons";
+test("В каждом уроке обе стороны равны на каждом шаге обоих путей", () => {
+  for (const lesson of lessons) {
+    const vars: Record<string, number> = {
+      a: 5,
+      b: 3,
+      c: 2,
+      d: 13,
+      y: 14,
+      m: 18,
+      x: 2,
+      E: 36,
+    };
+    const calc = (s: string) => value(parse(s), vars);
+    for (const route of [lesson.route, lesson.alternative]) {
+      if (!route) continue;
+      const final = route.at(-1)![1].split("=");
+      expect(final[0]).toBe(lesson.target);
+      vars[lesson.target] = calc(final[1]);
+      expect(route.length).toBe(lesson.detours.length);
+      for (const line of [lesson.eq, ...route.map((m) => m[1])]) {
+        const [a, b] = formula(line).split("=").map(calc);
+        expect(a, line).toBeCloseTo(b);
+      }
+    }
+  }
+});
+test("Каждая серия от чисел к буквам сохраняет решение при замене значений", () => {
+  const vars: Record<string, number> = { a: 3, b: 6, y: 12, k: 3, n: 6, p: 12 };
+  tracks.forEach((_, track) => {
+    for (let i = 0; i < 5; i++) {
+      const q = bridge(track, i);
+      const x = [2, 30, -2][track];
+      vars[q.target] = x;
+      expect(check(q, formula(q.answer))).toBe("ok");
+      if (!i) expect(check(q, String(x))).toBe("ok");
+      for (const s of [q.eq, q.steps[1], q.target + "=" + q.answer]) {
+        const [a, b] = s.split("=").map((v) => value(parse(v), vars));
+        expect(a, s).toBeCloseTo(b);
+      }
+    }
+  });
+});

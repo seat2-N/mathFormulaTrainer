@@ -1,3 +1,4 @@
+import { type Guide, validGuide } from "./lessons";
 import { formula, type Problem } from "./math";
 export const actions = {
   ok: "Верный ответ",
@@ -112,7 +113,13 @@ type Session = {
   count: number;
   hints: number;
 };
-export type Profile = { name: string; state: Session | null; rows: Entry[] };
+export type Profile = {
+  name: string;
+  state: Session | null;
+  guide?: Guide | null;
+  bridge?: Session | null;
+  rows: Entry[];
+};
 const str = (v: unknown) => typeof v === "string";
 const nat = (v: number) => Number.isSafeInteger(v) && v >= 0;
 const level = (v: number) => nat(v) && v >= 1 && v <= 5;
@@ -130,23 +137,26 @@ export function readBackup(text: string): Profile[] {
     invalid();
   const profiles: Profile[] = copy.profiles;
   const seen = new Set<string>();
-  for (const { name, state: s, rows } of profiles) {
+  for (const { name, state, rows, bridge, guide } of profiles) {
     if (!str(name) || !name.trim() || seen.has(name) || !Array.isArray(rows))
       invalid();
     seen.add(name);
-    if (
-      s !== null &&
-      (!str(s.session) ||
-        !s.session ||
-        !level(s.level) ||
-        ![5, 10, 15, 20, 50, 100].includes(s.length) ||
-        s.index > s.length ||
-        s.count > s.length ||
-        ![s.index, s.seed, s.count, s.attempt, s.hints].every(nat) ||
-        typeof s.solved !== "boolean" ||
-        !str(s.answer))
-    )
-      invalid();
+    if (guide != null && !validGuide(guide)) invalid();
+    if (bridge != null && (bridge.length !== 5 || bridge.level > 3)) invalid();
+    for (const s of [state, bridge ?? null])
+      if (
+        s !== null &&
+        (!str(s.session) ||
+          !s.session ||
+          !level(s.level) ||
+          ![5, 10, 15, 20, 50, 100].includes(s.length) ||
+          s.index > s.length ||
+          s.count > s.length ||
+          ![s.index, s.seed, s.count, s.attempt, s.hints].every(nat) ||
+          typeof s.solved !== "boolean" ||
+          !str(s.answer))
+      )
+        invalid();
     for (const r of rows) {
       if (
         r.name !== name ||

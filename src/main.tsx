@@ -15,6 +15,7 @@ import {
   type Entry,
   type Group,
 } from "./journal";
+import { lessons, bridge, tracks, type Guide } from "./lessons";
 import "./style.css";
 
 MathfieldElement.fontsDirectory =
@@ -66,16 +67,27 @@ function MathText({ s }: { s: string }) {
     />
   );
 }
-function Training({ name }: { name: string }) {
-  const key = "session:" + name;
+function Training({
+  name,
+  transition = false,
+}: {
+  name: string;
+  transition?: boolean;
+}) {
+  const key = (transition ? "bridge:" : "session:") + name;
   const [state, set] = useState<ReturnType<typeof fresh>>(
-    () => JSON.parse(localStorage.getItem(key) || "null") ?? fresh(),
+    () =>
+      JSON.parse(localStorage.getItem(key) || "null") ??
+      (transition ? fresh(1, 5) : fresh()),
   );
   const { level, length, index, hints, solved, attempt, count } = state;
-  const q = task(level, index, state.seed);
+  const q = transition
+    ? bridge(level - 1, index)
+    : task(level, index, state.seed);
   const [msg, show] = useState<Status | "">(solved ? "ok" : "");
   const field = useRef<MathfieldElement>(null);
   const [failed, fail] = useState(false);
+  const [saving, save] = useState(false);
   const done = index >= length;
   useEffect(() => {
     localStorage.setItem(key, JSON.stringify(state));
@@ -98,8 +110,10 @@ function Training({ name }: { name: string }) {
     set(fresh(l, len));
     show("");
   }
-  function record(status: Entry["status"]) {
-    events
+  async function record(status: Entry["status"]) {
+    if (transition) return;
+    save(true);
+    await events
       .add({
         name,
         time: Date.now(),
@@ -112,9 +126,11 @@ function Training({ name }: { name: string }) {
         index,
       })
       .catch(() => fail(true));
+    save(false);
   }
-  function next() {
-    if (!solved) record("skip");
+  async function next() {
+    if (saving) return;
+    if (!solved) await record("skip");
     set({
       ...state,
       index: index + 1,
@@ -125,12 +141,12 @@ function Training({ name }: { name: string }) {
     });
     show("");
   }
-  function submit() {
+  async function submit() {
+    if (saving) return;
     if (solved) return next();
     const r = check(q, field.current?.value || "");
-    show(r);
     if (r === "ok" || r === "wrong" || r === "domain") {
-      record(r);
+      await record(r);
       const ok = r === "ok";
       set({
         ...state,
@@ -140,9 +156,11 @@ function Training({ name }: { name: string }) {
         count: count + Number(ok && !attempt && !hints),
       });
     }
+    show(r);
   }
-  function help(full: boolean) {
-    record(full ? "solution" : "hint");
+  async function help(full: boolean) {
+    if (saving) return;
+    await record(full ? "solution" : "hint");
     set({ ...state, hints: full ? q.steps.length + 1 : hints + 1 });
   }
   const letters = [...new Set(q.eq.match(/[a-z]/g))].filter(
@@ -166,31 +184,62 @@ function Training({ name }: { name: string }) {
       );
   }
   return (
-    <div className="layout">
-      <aside>
-        <h3>Уровень сложности</h3>
-        {levels.map((label, i) => (
-          <button
-            key={label}
-            aria-pressed={i + 1 === level}
-            onClick={() => i + 1 !== level && start(i + 1)}
-          >
-            <b>{i + 1}</b>
-            {label}
-          </button>
-        ))}
-        <label>
-          Задач в серии
+    <div
+      inert={saving}
+      className={transition ? "layout lessons bridge" : "layout"}
+    >
+      {transition ? (
+        <aside>
+          <h3>Числа → Буквы</h3>
+          {tracks.map((t, i) => (
+            <button
+              key={t}
+              aria-pressed={i + 1 === level}
+              onClick={() => i + 1 !== level && start(i + 1)}
+            >
+              <b>{i + 1}</b>
+              {t}
+            </button>
+          ))}
           <select
-            value={length}
-            onChange={(e) => start(level, +e.target.value)}
+            aria-label="Тип формулы"
+            value={level}
+            onChange={(e) => start(+e.target.value)}
           >
-            {[5, 10, 15, 20, 50, 100].map((n) => (
-              <option key={n}>{n}</option>
+            {tracks.map((t, i) => (
+              <option value={i + 1} key={t}>
+                {t}
+              </option>
             ))}
           </select>
-        </label>
-      </aside>
+          <small>Учебная серия не входит в журнал тренировок.</small>
+        </aside>
+      ) : (
+        <aside>
+          <h3>Уровень сложности</h3>
+          {levels.map((label, i) => (
+            <button
+              key={label}
+              aria-pressed={i + 1 === level}
+              onClick={() => i + 1 !== level && start(i + 1)}
+            >
+              <b>{i + 1}</b>
+              {label}
+            </button>
+          ))}
+          <label>
+            Задач в серии
+            <select
+              value={length}
+              onChange={(e) => start(level, +e.target.value)}
+            >
+              {[5, 10, 15, 20, 50, 100].map((n) => (
+                <option key={n}>{n}</option>
+              ))}
+            </select>
+          </label>
+        </aside>
+      )}
       <section>
         {failed && <p role="alert">Не удалось сохранить запись в журнале.</p>}
         {done ? (
@@ -212,6 +261,19 @@ function Training({ name }: { name: string }) {
               <small>Самостоятельно · {count}</small>
             </div>
             <progress max={length} value={index + Number(solved)} />
+            {transition && (
+              <p className="stage">
+                {
+                  [
+                    "Сначала реши уравнение с числами.",
+                    "Теперь вместо 12 стоит y. Порядок действий тот же.",
+                    "Замени 3 на a. Представь, что a — известное число.",
+                    "Вместо 6 появилась буква b. Сохрани порядок действий.",
+                    "Все буквы изменились. Найди t тем же способом.",
+                  ][index]
+                }
+              </p>
+            )}
             <div className="paper">
               <h2>
                 Вырази <MathText s={q.target} />
@@ -361,6 +423,8 @@ function Backups({
         selected.map(async (name) => ({
           name,
           state: JSON.parse(localStorage.getItem("session:" + name) || "null"),
+          guide: JSON.parse(localStorage.getItem("guide:" + name) || "null"),
+          bridge: JSON.parse(localStorage.getItem("bridge:" + name) || "null"),
           rows: await events.where("name").equals(name).toArray(),
         })),
       );
@@ -414,15 +478,22 @@ function Backups({
             await events.bulkAdd(
               p.rows.map(({ id, ...r }) => ({ ...r, name })),
             );
-            if (p.state) {
-              localStorage.setItem("session:" + name, JSON.stringify(p.state));
-              added.push(name);
-            }
+            for (const [prefix, value] of [
+              ["session:", p.state],
+              ["guide:", p.guide],
+              ["bridge:", p.bridge],
+            ] as const)
+              if (value) {
+                const key = prefix + name;
+                if (localStorage.getItem(key) !== null) throw Error("conflict");
+                localStorage.setItem(key, JSON.stringify(value));
+                added.push(key);
+              }
           }
           localStorage.names = JSON.stringify([...names, ...targets]);
         });
       } catch (e) {
-        for (const n of added) localStorage.removeItem("session:" + n);
+        for (const n of added) localStorage.removeItem(n);
         if (previous === null) localStorage.removeItem("names");
         else localStorage.names = previous;
         throw e;
@@ -679,12 +750,204 @@ function History(props: {
     </section>
   );
 }
+function Learn({
+  name,
+  theory,
+  go,
+}: {
+  name: string;
+  theory: boolean;
+  go: (tab: string) => void;
+}) {
+  const key = "guide:" + name;
+  const [guide, update] = useState<Guide>(
+    () =>
+      JSON.parse(localStorage.getItem(key) || "null") ?? {
+        topic: 0,
+        step: 0,
+        alt: false,
+        completed: [],
+      },
+  );
+  const [feedback, tell] = useState("");
+  useEffect(() => {
+    localStorage.setItem(key, JSON.stringify(guide));
+  }, [key, guide]);
+  const { topic, step, alt, completed } = guide;
+  const lesson = lessons[topic];
+  const route = alt && lesson.alternative ? lesson.alternative : lesson.route;
+  const finished = step === route.length;
+  function choose(topic: number) {
+    update({ ...guide, topic, step: 0, alt: false });
+    tell("");
+  }
+  function advance(other: boolean) {
+    const path = other ? lesson.alternative! : route;
+    const end = step + 1 === path.length;
+    update({
+      ...guide,
+      step: step + 1,
+      alt: other || alt,
+      completed: end ? [...new Set([...completed, topic])] : completed,
+    });
+    tell("");
+  }
+  const options = finished
+    ? []
+    : [
+        { text: route[step][0], act: () => advance(false) },
+        ...(step === 0 && lesson.alternative
+          ? [{ text: lesson.alternative[0][0], act: () => advance(true) }]
+          : []),
+        ...lesson.detours[step].map(([text, note]) => ({
+          text,
+          act: () => tell(note),
+        })),
+      ];
+  const offset = (topic + step * 2 + 1) % 3;
+  const visible = theory ? lesson.route : route.slice(0, step);
+  return (
+    <div className="layout lessons">
+      <aside>
+        <h3>
+          Темы · {completed.length} из {lessons.length}
+        </h3>
+        {lessons.map((l, i) => (
+          <button
+            key={i}
+            aria-pressed={topic === i}
+            onClick={() => topic !== i && choose(i)}
+          >
+            <b>{completed.includes(i) ? "✓" : i + 1}</b>
+            {l.title}
+          </button>
+        ))}
+        <select
+          aria-label="Тема урока"
+          value={topic}
+          onChange={(e) => choose(+e.target.value)}
+        >
+          {lessons.map((l, i) => (
+            <option key={i} value={i}>
+              {completed.includes(i) ? "✓ " : ""}
+              {i + 1}. {l.title}
+            </option>
+          ))}
+        </select>
+      </aside>
+      <section>
+        <div className="row">
+          <small>Уровень {lesson.level}</small>
+          <small>
+            {theory
+              ? "Разбор примера"
+              : finished
+                ? "Готово"
+                : "Шаг " + (step + 1) + " из " + route.length}
+          </small>
+        </div>
+        <h2>{lesson.title}</h2>
+        {theory && <p>{lesson.rule}</p>}
+        <div className="paper">
+          <strong>
+            Вырази <MathText s={lesson.target} />
+          </strong>
+          <div className="equation">
+            <MathText s={lesson.eq} />
+          </div>
+          <small>{lesson.condition}</small>
+        </div>
+        {visible.map(([action, eq, why], i) => (
+          <div className="move" key={i}>
+            <strong>
+              {i + 1}. {action}
+            </strong>
+            <div>
+              <MathText s={eq} />
+            </div>
+            <small>{why}</small>
+          </div>
+        ))}
+        {theory ? (
+          <>
+            <button
+              className="primary"
+              onClick={() => {
+                if (finished) choose(topic);
+                tell("");
+                go("Обучение");
+              }}
+            >
+              {step && !finished ? "Продолжить урок" : "Решить по шагам"}
+            </button>
+            {lesson.alternative && (
+              <details>
+                <summary>Другой путь</summary>
+                {lesson.alternative.map(([action, eq, why]) => (
+                  <p key={eq}>
+                    {action}
+                    <br />
+                    <MathText s={eq} />
+                    <br />
+                    {why}
+                  </p>
+                ))}
+              </details>
+            )}
+          </>
+        ) : finished ? (
+          <>
+            <p className="good" role="status">
+              Верно! Теперь {lesson.target} стоит отдельно.
+            </p>
+            <div className="actions">
+              <button
+                className="primary"
+                onClick={() =>
+                  topic === lessons.length - 1
+                    ? go("Тренировка")
+                    : choose(topic + 1)
+                }
+              >
+                {topic === lessons.length - 1
+                  ? "К тренировке"
+                  : "Следующая тема"}
+              </button>
+              <button onClick={() => choose(topic)}>Повторить</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <h3>Какой следующий шаг?</h3>
+            <div className="options">
+              {[...options.slice(offset), ...options.slice(0, offset)].map(
+                (o) => (
+                  <button key={o.text} onClick={o.act}>
+                    {o.text}
+                  </button>
+                ),
+              )}
+            </div>
+            <div className="notice" role="status">
+              {feedback}
+            </div>
+            <button className="link" onClick={() => go("Теория")}>
+              Посмотреть правило
+            </button>
+            {step > 0 && <button onClick={() => choose(topic)}>Сначала</button>}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
 function App() {
   const [names, list] = useState<string[]>(() =>
     JSON.parse(localStorage.names || '["Гость"]'),
   );
   const [name, choose] = useState(localStorage.active || names[0]);
-  const [history, open] = useState(false);
+  const [tab, open] = useState("Тренировка");
   const [dark, toggle] = useState(localStorage.theme === "dark");
   function profile(v: string) {
     if (!v) v = prompt("Имя нового профиля")?.trim() || "";
@@ -704,12 +967,17 @@ function App() {
             <i>𝑥</i>Вырази!
           </strong>
           <div className="tabs">
-            <button aria-pressed={!history} onClick={() => open(false)}>
-              Тренировка
-            </button>
-            <button aria-pressed={history} onClick={() => open(true)}>
-              Прогресс
-            </button>
+            {[
+              "Тренировка",
+              "Обучение",
+              "Числа → Буквы",
+              "Теория",
+              "Прогресс",
+            ].map((t) => (
+              <button key={t} aria-pressed={tab === t} onClick={() => open(t)}>
+                {t}
+              </button>
+            ))}
           </div>
           <button
             aria-label="Сменить тему"
@@ -733,10 +1001,16 @@ function App() {
         </nav>
       </header>
       <main>
-        <div hidden={history}>
+        <div hidden={tab !== "Тренировка"}>
           <Training key={name} name={name} />
         </div>
-        {history && (
+        {tab === "Числа → Буквы" && (
+          <Training key={"bridge" + name} name={name} transition />
+        )}
+        {(tab === "Обучение" || tab === "Теория") && (
+          <Learn key={name} name={name} theory={tab === "Теория"} go={open} />
+        )}
+        {tab === "Прогресс" && (
           <History
             key={name}
             name={name}
