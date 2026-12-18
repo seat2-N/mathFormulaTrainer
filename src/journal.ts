@@ -1,3 +1,5 @@
+import { type Draft, type Mode, modes, validDraft } from "./exam";
+import { skillsFor } from "./tasks";
 import { type Guide, validGuide } from "./lessons";
 import { formula, type Problem } from "./math";
 export const actions = {
@@ -10,6 +12,7 @@ export const actions = {
 };
 export type Entry = {
   id?: number;
+  mode?: Mode;
   name: string;
   time: number;
   q: Problem;
@@ -26,6 +29,7 @@ export const outcomes = {
   assisted: "С помощью",
   skip: "Пропущено",
   open: "Не завершено",
+  missed: "Неверно",
 };
 export function groups(rows: Entry[]) {
   const map = new Map<string, Entry[]>();
@@ -45,13 +49,16 @@ export function groups(rows: Entry[]) {
     const result: keyof typeof outcomes =
       last.status === "skip"
         ? "skip"
-        : last.status !== "ok"
-          ? "open"
-          : solution || hints || last.hints
-            ? "assisted"
-            : attempts > 1 || last.attempt > 1
-              ? "retry"
-              : "solo";
+        : (last.mode === "exam" || last.mode === "diagnostic") &&
+            last.status !== "ok"
+          ? "missed"
+          : last.status !== "ok"
+            ? "open"
+            : solution || hints || last.hints
+              ? "assisted"
+              : attempts > 1 || last.attempt > 1
+                ? "retry"
+                : "solo";
     return { key, items, last, hints, solution, attempts, result };
   }).sort(
     (a, b) => b.last.time - a.last.time || (b.last.id ?? 0) - (a.last.id ?? 0),
@@ -62,6 +69,7 @@ export function csv(data: Group[]) {
   const lines = [
     [
       "Дата",
+      "Режим",
       "Уровень",
       "Навык",
       "Формула",
@@ -73,6 +81,7 @@ export function csv(data: Group[]) {
     ],
     ...data.map(({ last: r, result, hints, solution, attempts }) => [
       new Date(r.time).toLocaleString("ru"),
+      modes[r.mode ?? "training"],
       r.q.level,
       r.q.skill,
       r.q.eq,
@@ -119,6 +128,8 @@ export type Profile = {
   guide?: Guide | null;
   bridge?: Session | null;
   rows: Entry[];
+  draft?: Draft | null;
+  review?: (Session & { skill: string }) | null;
 };
 const str = (v: unknown) => typeof v === "string";
 const nat = (v: number) => Number.isSafeInteger(v) && v >= 0;
@@ -137,13 +148,21 @@ export function readBackup(text: string): Profile[] {
     invalid();
   const profiles: Profile[] = copy.profiles;
   const seen = new Set<string>();
-  for (const { name, state, rows, bridge, guide } of profiles) {
+  for (const { name, state, rows, bridge, guide, draft, review } of profiles) {
     if (!str(name) || !name.trim() || seen.has(name) || !Array.isArray(rows))
       invalid();
     seen.add(name);
+    if (draft != null && !validDraft(draft)) invalid();
+    if (
+      review != null &&
+      (!level(review.level) ||
+        review.length !== 5 ||
+        !skillsFor(review.level).includes(review.skill))
+    )
+      invalid();
     if (guide != null && !validGuide(guide)) invalid();
     if (bridge != null && (bridge.length !== 5 || bridge.level > 3)) invalid();
-    for (const s of [state, bridge ?? null])
+    for (const s of [state, bridge ?? null, review ?? null])
       if (
         s !== null &&
         (!str(s.session) ||
@@ -160,6 +179,8 @@ export function readBackup(text: string): Profile[] {
     for (const r of rows) {
       if (
         r.name !== name ||
+        (r.mode !== undefined &&
+          (!str(r.mode) || !Object.hasOwn(modes, r.mode))) ||
         !str(r.session) ||
         !r.session ||
         ![r.index, r.time, r.attempt, r.hints].every(nat) ||

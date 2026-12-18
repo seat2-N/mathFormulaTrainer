@@ -240,3 +240,21 @@ export function task(level: number, index: number, seed = 0): Problem {
     steps: steps.map(fill),
   };
 }
+
+export function skillsFor(level: number) {
+  return bank[level - 1].map((row) => row[3]);
+}
+// Hold the structure fixed and advance only the substitution of letters.
+export function similar(
+  level: number,
+  skill: string,
+  index: number,
+  seed: number,
+) {
+  const skills = skillsFor(level);
+  const position = skills.indexOf(skill);
+  if (position < 0) throw Error("Unknown skill");
+  const offset =
+    (position + skills.length - (seed % skills.length)) % skills.length;
+  return task(level, index * skills.length + offset, seed);
+}

@@ -594,3 +594,115 @@ aside b {
     margin: 8px;
   }
 }
+.testChoices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.testChoices article {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 10px;
+  padding: 20px;
+  margin-top: 0;
+}
+.testChoices select {
+  max-width: 100%;
+}
+.testChoices article p,
+.testChoices article h3 {
+  margin: 0;
+}
+.testChoices article button {
+  margin-top: auto;
+}
+.tests > h3,
+.report h3 {
+  margin-top: 24px;
+}
+.skillLine {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+  padding: 10px 0;
+}
+.skillLine span {
+  flex: 1;
+}
+.skillLine button,
+.work {
+  color: var(--accent);
+  background: var(--soft);
+  font-weight: 600;
+}
+.work {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin: 8px 0;
+}
+.paperTest,
+.report {
+  max-width: 760px;
+  margin: auto;
+}
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  margin: 12px 0;
+}
+.numbers button {
+  padding: 7px 0;
+  background: var(--bg);
+  font-size: 14px;
+}
+.numbers button.filled {
+  background: var(--soft);
+  color: var(--accent);
+  text-decoration: underline;
+}
+.numbers button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--card);
+}
+.reviewInfo button {
+  font-size: 14px !important;
+  margin: 12px 0;
+  background: var(--soft);
+}
+@media (max-width: 850px) {
+  .reviewInfo p,
+  .reviewInfo button {
+    margin: 0;
+  }
+  .reviewInfo small {
+    margin-right: auto;
+  }
+}
+@media (max-width: 640px) {
+  .testChoices {
+    grid-template-columns: 1fr;
+  }
+  .skillLine {
+    gap: 7px;
+    font-size: 14px;
+  }
+  .skillLine button,
+  .paperTest .row button {
+    padding: 9px 5px;
+  }
+  .numbers {
+    gap: 2px;
+  }
+  .numbers button {
+    font-size: 13px;
+    padding: 10px 0;
+  }
+  .tabs button {
+    font-size: 13px;
+    padding: 8px 6px;
+  }
+}
