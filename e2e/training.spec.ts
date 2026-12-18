@@ -42,3 +42,24 @@ test("Ввод дроби, журнал, перезагрузка и смена 
     await page.evaluate(() => document.body.scrollWidth <= innerWidth),
   ).toBe(true);
 });
+test("Квадрат дроби после правки в MathLive", async ({ page }) => {
+  await page.goto("/mathFormulaTrainer/");
+  await page.waitForFunction(() => !!localStorage["session:Гость"]);
+  await page.evaluate(() => {
+    const key = "session:Гость";
+    localStorage[key] = JSON.stringify({
+      ...JSON.parse(localStorage[key]),
+      level: 4,
+      seed: 10562,
+    });
+  });
+  await page.reload();
+  await page.getByText("Показать решение").click();
+  const field = page.locator("math-field");
+  await field.evaluate((el) => {
+    const f = el as HTMLElement & { value: string };
+    f.value = "(\\frac{m}{x}){}^2\\cdot y{}";
+  });
+  await page.getByRole("button", { name: "Проверить" }).click();
+  await expect(page.locator(".good")).toContainText("Верно");
+});

@@ -69,7 +69,27 @@ test("Приёмка", () => {
     b: "target",
     "(": "input",
     z: "variable",
-    "1/0": "input",
+    "1/0": "zero",
   }))
     expect(check(q, s)).toBe(status);
+});
+
+test("Квадрат относится ко всей дроби, в том числе в разборе", () => {
+  const q = task(4, 0, 10562);
+  expect(q.eq).toBe("m=x*√(u/y)");
+  const square = String.raw`\left(\frac{m}{x}\right)^{2}`;
+  expect(formula(q.steps[3])).toBe(square + "=\\frac{u}{y}");
+  expect(formula(q.answer)).toBe("y\\cdot " + square);
+  for (const s of [
+    "(m/x)^2*y",
+    "y*m^2/x^2",
+    "(\\frac{m}{x})^2\\cdot y",
+    "(\\frac{m}{x}){}^2\\cdot y{}",
+    "\\lparen\\frac{m}{x}\\rparen^2\\cdot{}y",
+    "(m/x)²·y",
+  ])
+    expect(check(q, s)).toBe("ok");
+  expect(check(q, "y*m^2/x")).toBe("wrong");
+  expect(check(q, "\\frac{m}{}x")).toBe("input");
+  expect(check(q, "\\frac{}{x}")).toBe("input");
 });

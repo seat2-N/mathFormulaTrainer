@@ -9,12 +9,20 @@ const limit = (): never => {
 export function parse(input: string): Expr {
   if (input.length > 500) limit();
   const s = input
+    .replace(/\\lparen\b/g, "(")
+    .replace(/\\rparen\b/g, ")")
+    .replace(/\\(?:cdotp|cdot|times)\b/g, "*")
+    .replace(/\\ /g, "")
+    .replace(/²/g, "^{2}")
     .replace(/\\(?:left|right|mleft|mright|,|;|!|:)|\s/g, "")
     .replace(/\\(?:dfrac|tfrac|frac)/g, "@")
     .replace(/\\sqrt/g, "√")
     .replace(/\\(?:cdot|times)|[×·]/g, "*")
     .replace(/\\div|÷/g, "/")
     .replace(/−/g, "-")
+    // MathLive sometimes leaves an empty TeX group at an old script position.
+    // Preserve it as a token so a required fraction argument cannot disappear.
+    .replaceAll("{}", "∅")
     .replaceAll("{", "(")
     .replaceAll("}", ")");
   if (s.length > 120) limit();
@@ -42,7 +50,9 @@ export function parse(input: string): Expr {
       i++;
       return ["-", "0", unary()];
     }
+    while (s[i] === "∅") i++;
     const a = atom();
+    while (s[i] === "∅") i++;
     if (s[i] === "^") {
       i++;
       const b = atom();
@@ -53,9 +63,11 @@ export function parse(input: string): Expr {
   }
   function product(): Expr {
     let v = unary();
+    while (s[i] === "∅") i++;
     while (i < s.length && !"+-)".includes(s[i])) {
       const op = "*/".includes(s[i]) ? s[i++] : "*";
       v = [op, v, unary()];
+      while (s[i] === "∅") i++;
     }
     return v;
   }
@@ -74,7 +86,13 @@ export function latex(e: Expr, prec = 0): string {
   const [op, a, b] = e;
   if (op === "/") return "\\frac{" + latex(a) + "}{" + latex(b) + "}";
   if (op === "√") return "\\sqrt{" + latex(a) + "}";
-  if (op === "^") return latex(a, 3) + "^{" + latex(b) + "}";
+  if (op === "^") {
+    const base =
+      typeof a === "string" || a[0] === "√"
+        ? latex(a)
+        : "\\left(" + latex(a) + "\\right)";
+    return base + "^{" + latex(b) + "}";
+  }
   const p = op === "*" ? 2 : 1;
   const body =
     latex(a, p) + (op === "*" ? "\\cdot " : op) + latex(b, op === "-" ? 2 : p);
@@ -135,7 +153,7 @@ function rational(e: Expr, denoms: Poly[]): Fraction {
     return f;
   }
   if (op === "/") {
-    if (!b.n.size) invalid();
+    if (!b.n.size) throw Error("zero");
     denoms.push(b.n);
     return { n: mul(a.n, b.d), d: mul(a.d, b.n) };
   }
@@ -219,6 +237,7 @@ export function check(q: Problem, input: string) {
       }
     return "ok";
   } catch (e) {
+    if (e instanceof Error && e.message === "zero") return "zero";
     return e instanceof Error && e.message === "input" ? "input" : "unknown";
   }
 }
