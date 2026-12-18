@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { MathfieldElement } from "mathlive";
 import { Editor, MathText } from "./Editor";
 import {
@@ -38,7 +38,7 @@ export function Oge({ name }: { name: string }) {
   const { q, context, unit, given, value, substitution } = item;
   const done = s.stage === "done";
   const calculation = s.stage === "number";
-  useEffect(() => {
+  useLayoutEffect(() => {
     localStorage.setItem(key, JSON.stringify(s));
   }, [key, s]);
   async function record(

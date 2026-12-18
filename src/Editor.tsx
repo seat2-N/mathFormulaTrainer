@@ -1,4 +1,4 @@
-import { useEffect, createElement } from "react";
+import { useLayoutEffect, createElement } from "react";
 import { MathfieldElement, convertLatexToMarkup } from "mathlive";
 import "mathlive/static.css";
 import { type Problem, formula, greekLetters } from "./math";
@@ -28,7 +28,7 @@ export function Editor({
   submit: () => void;
   onChange: (s: string) => void;
 }) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const f = field.current;
     if (!f) return;
     f.mathVirtualKeyboardPolicy = "manual";

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MathfieldElement } from "mathlive";
 import { Editor, MathText } from "./Editor";
 import {
@@ -253,7 +253,7 @@ export function Training({
   const [failed, fail] = useState(false);
   const [saving, save] = useState(false);
   const done = index >= length;
-  useEffect(() => {
+  useLayoutEffect(() => {
     localStorage.setItem(
       key,
       JSON.stringify(review ? { ...state, skill: review.skill } : state),

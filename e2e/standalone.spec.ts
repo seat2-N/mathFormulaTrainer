@@ -5,7 +5,7 @@ test("Автономный файл работает без сервера и д
   context,
 }) => {
   await context.setOffline(true);
-  await page.goto(pathToFileURL("release/Vyrazi-2.0.0.html").href);
+  await page.goto(pathToFileURL("release/Vyrazi-2.0.1.html").href);
   await expect(
     page.getByText("Автономный файл", { exact: true }),
   ).toBeVisible();

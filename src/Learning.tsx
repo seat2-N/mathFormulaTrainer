@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { MathText } from "./Editor";
 import { lessons, type Guide } from "./lessons";
 export function Learn({
@@ -21,7 +21,7 @@ export function Learn({
       },
   );
   const [feedback, tell] = useState("");
-  useEffect(() => {
+  useLayoutEffect(() => {
     localStorage.setItem(key, JSON.stringify(guide));
   }, [key, guide]);
   const { topic, step, alt, completed } = guide;

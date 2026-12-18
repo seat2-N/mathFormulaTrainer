@@ -52,7 +52,7 @@ export function Offline() {
   }, []);
   return (
     <footer>
-      <span>Вырази! · 2.0.0</span>
+      <span>Вырази! · 2.0.1</span>
       <span>{status}</span>
       {install && (
         <button

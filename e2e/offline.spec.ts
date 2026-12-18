@@ -5,7 +5,7 @@ test("Первый визит, автономный перезапуск, жур
 }) => {
   const url = "/mathFormulaTrainer/";
   await page.goto(url);
-  await expect(page.locator("footer")).toContainText(
+  await expect(page.locator("footer>span").nth(1)).toContainText(
     "Можно работать без сети",
     { timeout: 20000 },
   );
