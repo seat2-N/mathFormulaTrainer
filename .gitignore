@@ -3,3 +3,5 @@ dist/
 public/fonts/
 *.log
 test-results/
+release/
+Vyrazi-*.json

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/package.mjs",
     "test": "vitest run src",
     "preview": "vite preview --host 127.0.0.1",
     "e2e": "playwright test"
@@ -17,6 +17,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "prettier": "^3.10.3",

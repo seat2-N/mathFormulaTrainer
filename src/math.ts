@@ -179,7 +179,14 @@ function rational(e: Expr, denoms: Poly[]): Fraction {
   };
 }
 // A factor cannot vanish if it is proportional to a known nonzero polynomial.
-function covered(p: Poly, allowed: Poly[]) {
+function covered(p: Poly, allowed: Poly[], positive: boolean) {
+  if (
+    positive &&
+    p.size > 0 &&
+    ([...p.values()].every((v) => v > 0n) ||
+      [...p.values()].every((v) => v < 0n))
+  )
+    return true;
   if (p.size === 1)
     return [...p.keys()][0]
       .split("")
@@ -204,6 +211,28 @@ export type Problem = {
   skill: string;
   level: number;
 };
+// For strictly positive variables the sign is known for products, quotients
+// and powers of positive factors. Never square an expression of unknown sign.
+function positiveSquare(e: Expr): Expr {
+  if (typeof e === "string") return ["^", e, "2"];
+  const [op, l, r] = e;
+  if (op === "√") {
+    // Only lift a nested radical if its own radicand is known non-negative.
+    if (!nonnegative(l)) return limit();
+    return l;
+  }
+  if (op === "*" || op === "/")
+    return [op, positiveSquare(l), positiveSquare(r)];
+  if (op === "^") return ["^", positiveSquare(l), r];
+  if (op === "+" && nonnegative(e)) return ["^", e, "2"];
+  return limit();
+}
+function nonnegative(e: Expr): boolean {
+  if (typeof e === "string") return true;
+  if (e[0] === "-") return false;
+  return nonnegative(e[1]) && nonnegative(e[2]);
+}
+
 export function check(q: Problem, input: string) {
   try {
     let a = parse(input),
@@ -225,6 +254,16 @@ export function check(q: Problem, input: string) {
     ) {
       a = a[1];
       b = b[1];
+    } else if (q.positive && typeof b !== "string" && b[0] === "√") {
+      if (
+        typeof a !== "string" &&
+        a[0] === "-" &&
+        a[1] === "0" &&
+        nonnegative(a[2])
+      )
+        return "wrong";
+      a = positiveSquare(a);
+      b = b[1];
     }
     const ds: Poly[] = [];
     const x = rational(a, ds),
@@ -235,7 +274,7 @@ export function check(q: Problem, input: string) {
       for (const v of q.eq.match(/[a-zA-Zαβγδρ]/g) || [])
         allowed.push(new Map([[v, 1n]]));
     for (const d of ds)
-      if (!covered(d, allowed)) {
+      if (!covered(d, allowed, q.positive)) {
         // Setting a common variable to zero kills the entire denominator.
         // Each declared nonzero polynomial must remain nontrivial after substitution.
         if (

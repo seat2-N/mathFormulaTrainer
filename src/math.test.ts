@@ -176,3 +176,13 @@ test("50 000 заданий расширенного набора: совпад�
     expect(skills.size).toBe([8, 8, 9, 8, 7][level - 1]);
   }
 }, 60000);
+test("Разложение положительного корня и проверка знака", () => {
+  const q = { ...task(4, 0), eq: "E=m*v^2/2", target: "v", answer: "√(2*E/m)" };
+  for (const s of ["√(2*E)/√(m)", "√(2)*√(E)/√(m)", "√(2*E*m)/m"])
+    expect(check(q, s)).toBe("ok");
+  for (const s of ["-√(2*E/m)", "2*E/m", "√(2*E)/m", "0"])
+    expect(check(q, s)).toBe("wrong");
+  expect(check(q, "√(-2*E)/√(-m)")).not.toBe("ok");
+  expect(check(q, "√(2*E)/√(0)")).toBe("zero");
+  expect(check({ ...q, positive: false }, "√(2*E)/√(m)")).not.toBe("ok");
+});
