@@ -1,5 +1,5 @@
 import { check } from "./math";
-import { task } from "./tasks";
+import { task, generate, skillsFor } from "./tasks";
 import type { Entry } from "./journal";
 export const modes = {
   training: "Тренировка",
@@ -9,6 +9,7 @@ export const modes = {
 };
 export type Mode = keyof typeof modes;
 export type Draft = {
+  bank?: 2;
   session: string;
   mode: "diagnostic" | "exam";
   seed: number;
@@ -18,6 +19,7 @@ export type Draft = {
 };
 export function draft(mode: Draft["mode"], level = 0): Draft {
   return {
+    bank: 2,
     session: crypto.randomUUID(),
     mode,
     seed: Math.floor(Math.random() * 25000),
@@ -28,6 +30,7 @@ export function draft(mode: Draft["mode"], level = 0): Draft {
 }
 export function validDraft(d: Draft) {
   return (
+    (d.bank === undefined || d.bank === 2) &&
     (d.mode === "diagnostic" || d.mode === "exam") &&
     typeof d.session === "string" &&
     d.session.length > 0 &&
@@ -47,6 +50,14 @@ export function validDraft(d: Draft) {
 }
 export function question(d: Draft, index = d.index) {
   const level = d.level || 1 + Math.floor(index / (d.answers.length / 5));
+  if (d.bank === 2) {
+    const i = d.level ? index : index % (d.answers.length / 5);
+    return generate(
+      level,
+      (d.seed + level * 37 + i) % skillsFor(level).length,
+      d.seed + level * 37 + i,
+    );
+  }
   return task(
     level,
     d.level ? index : index % (d.answers.length / 5),

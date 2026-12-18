@@ -1,3 +1,4 @@
+import { type Plan, validPlan } from "./planner";
 import { type Draft, type Mode, modes, validDraft } from "./exam";
 import { skillsFor } from "./tasks";
 import { type Guide, validGuide } from "./lessons";
@@ -111,6 +112,7 @@ export function csv(data: Group[]) {
   );
 }
 type Session = {
+  plan?: Plan;
   level: number;
   length: number;
   index: number;
@@ -152,6 +154,11 @@ export function readBackup(text: string): Profile[] {
     if (!str(name) || !name.trim() || seen.has(name) || !Array.isArray(rows))
       invalid();
     seen.add(name);
+    if (
+      state?.plan !== undefined &&
+      !validPlan(state.plan, state.level, state.length)
+    )
+      invalid();
     if (draft != null && !validDraft(draft)) invalid();
     if (
       review != null &&

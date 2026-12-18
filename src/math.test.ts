@@ -137,3 +137,42 @@ test("Каждая серия от чисел к буквам сохраняет
     }
   });
 });
+import { defaults, makePlan, problem, validPlan } from "./planner";
+test("50 000 заданий расширенного набора: совпадение эталона и всех шагов", () => {
+  for (let level = 1; level <= 5; level++) {
+    const skills = new Set();
+    for (let n = 0; n < 100; n++) {
+      const plan = makePlan(
+        level,
+        100,
+        n * 239,
+        { ...defaults, greek: n % 2 === 0, format: "mixed", negative: true },
+        [],
+      );
+      expect(validPlan(plan, level, 100)).toBe(true);
+      const seen = new Set();
+      for (const slot of plan.slots) {
+        const q = problem(slot);
+        seen.add(q.eq);
+        skills.add(q.skill);
+        const result = check(q, formula(q.answer));
+        if (result !== "ok") throw Error(JSON.stringify({ result, q }));
+        const vars = Object.fromEntries(
+          [...new Set(q.eq.match(/[a-zαβγδ]/g))].map((v, j) => [
+            v,
+            13 + 7 * j + (n % 5),
+          ]),
+        );
+        const calc = (s: string) => value(parse(s), vars);
+        vars[q.target] = calc(q.answer);
+        for (const line of [q.eq, ...q.steps.filter((s) => s.includes("="))]) {
+          const [a, b] = formula(line).split("=").map(calc);
+          if (!(Math.abs(a - b) < 1e-7))
+            throw Error(JSON.stringify({ q, line, a, b }));
+        }
+      }
+      expect(seen.size).toBe(100);
+    }
+    expect(skills.size).toBe([8, 8, 9, 8, 7][level - 1]);
+  }
+}, 60000);

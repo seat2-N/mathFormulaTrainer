@@ -8,6 +8,7 @@ test("Ввод дроби, журнал, перезагрузка и смена 
     const key = "session:Гость";
     localStorage[key] = JSON.stringify({
       ...JSON.parse(localStorage[key]),
+      plan: undefined,
       level: 3,
       seed: 0,
     });
@@ -49,6 +50,7 @@ test("Квадрат дроби после правки в MathLive", async ({ p
     const key = "session:Гость";
     localStorage[key] = JSON.stringify({
       ...JSON.parse(localStorage[key]),
+      plan: undefined,
       level: 4,
       seed: 10562,
     });

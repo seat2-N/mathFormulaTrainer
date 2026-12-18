@@ -706,3 +706,101 @@ aside b {
     padding: 8px 6px;
   }
 }
+aside .setup {
+  display: block;
+  width: 100%;
+  margin: 16px 0 0;
+  text-align: center;
+  background: var(--soft);
+  color: var(--accent);
+  font-size: 15px !important;
+  padding: 10px;
+}
+.settingsPanel {
+  max-width: 800px;
+  margin: auto;
+}
+.tuning .row h2 {
+  margin: 0;
+}
+.topicHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.templates {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.tuning label {
+  justify-content: flex-start;
+  cursor: pointer;
+  margin: 12px 0 5px;
+  padding: 8px 0;
+  border: none;
+  flex-wrap: wrap;
+}
+.tuning label input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+.tuning .templates label {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 0;
+  padding: 10px;
+  flex-wrap: nowrap;
+}
+.templates label:has(:checked) {
+  background: var(--sheet);
+  border-color: var(--accent);
+}
+.sample {
+  display: block;
+  margin-top: 8px;
+  font-size: 17px;
+}
+.tuning small {
+  display: block;
+}
+.tuning select {
+  max-width: 100%;
+}
+.tuning .actions {
+  margin-top: 22px;
+}
+.reason {
+  color: var(--accent);
+  font-size: 14px;
+  margin: 0 0 10px;
+}
+@media (max-width: 850px) {
+  aside .setup {
+    margin-top: 4px;
+    padding: 7px;
+  }
+}
+@media (max-width: 600px) {
+  .templates {
+    grid-template-columns: 1fr;
+  }
+  .tuning .templates label {
+    padding: 9px;
+  }
+  .sample {
+    margin: 4px 0 0;
+  }
+  .tuning .actions button {
+    padding: 12px;
+  }
+}
+.advice {
+  margin: 16px 0;
+}
+.tuning input[type="range"] {
+  accent-color: var(--accent);
+}

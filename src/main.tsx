@@ -1,10 +1,20 @@
+import {
+  defaults,
+  formats,
+  makePlan,
+  mastery,
+  problem,
+  retry,
+  type Plan,
+  type Settings,
+} from "./planner";
 import { useEffect, useMemo, useRef, useState, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { MathfieldElement, convertLatexToMarkup } from "mathlive";
 import "mathlive/static.css";
 import Dexie, { type Table } from "dexie";
-import { formula, check } from "./math";
-import { task, similar, skillsFor } from "./tasks";
+import { formula, check, greekLetters } from "./math";
+import { task, similar, skillsFor, templates } from "./tasks";
 import {
   modes,
   question,
@@ -100,7 +110,7 @@ function Editor({
     f.menuItems = [];
     f.value = answer || "";
   }, []);
-  const letters = [...new Set(q.eq.match(/[a-z]/g))].filter(
+  const letters = [...new Set(q.eq.match(/[a-zαβγδ]/g))].filter(
     (v) => v !== q.target,
   );
   function enter(k: string) {
@@ -117,7 +127,9 @@ function Editor({
             string,
             string
           >
-        )[k] ?? k,
+        )[k] ??
+          greekLetters[k] ??
+          k,
       );
   }
   return (
@@ -195,6 +207,212 @@ function Editor({
     </>
   );
 }
+function Tuning({
+  level,
+  initial,
+  apply,
+  cancel,
+}: {
+  level: number;
+  initial: Settings;
+  apply: (settings: Settings) => void;
+  cancel: () => void;
+}) {
+  const [cfg, edit] = useState(initial);
+  const topics = templates(level);
+  const [selected, pick] = useState(
+    initial.topics.length ? initial.topics : skillsFor(level),
+  );
+  function toggle(t: string) {
+    pick(
+      selected.includes(t) ? selected.filter((v) => v !== t) : [...selected, t],
+    );
+  }
+  return (
+    <div className="tuning">
+      <div className="row">
+        <h2>Настройки серии</h2>
+        <button onClick={cancel}>Закрыть</button>
+      </div>
+      <p>
+        Уровень {level} · {levels[level - 1]}
+      </p>
+      <div className="topicHead">
+        <strong>
+          Темы · {selected.length} из {topics.length}
+        </strong>
+        <button
+          onClick={() =>
+            pick(selected.length === topics.length ? [] : skillsFor(level))
+          }
+        >
+          {selected.length === topics.length ? "Снять все" : "Выбрать все"}
+        </button>
+      </div>
+      <div className="templates">
+        {topics.map(({ eq, skill }) => (
+          <label key={skill}>
+            <input
+              type="checkbox"
+              checked={selected.includes(skill)}
+              onChange={() => toggle(skill)}
+            />
+            <span>
+              {skill}
+              <span className="sample">
+                <MathText s={eq.toLowerCase()} />
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+      <label>
+        Параметр a в примерах
+        <select
+          value={cfg.format}
+          onChange={(e) =>
+            edit({ ...cfg, format: e.target.value as Settings["format"] })
+          }
+        >
+          {Object.entries(formats).map(([v, s]) => (
+            <option key={v} value={v}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </label>
+      <small>
+        В серии буквы меняются. Числа заменяют один параметр, остальные остаются
+        буквами.
+      </small>
+      {level !== 4 && cfg.format !== "letters" && (
+        <label>
+          <input
+            type="checkbox"
+            checked={cfg.negative}
+            onChange={(e) => edit({ ...cfg, negative: e.target.checked })}
+          />
+          Включать отрицательные числа
+        </label>
+      )}
+      {level === 4 && <small>На этом уровне все величины положительны.</small>}
+      <label>
+        <input
+          type="checkbox"
+          checked={cfg.greek}
+          onChange={(e) => edit({ ...cfg, greek: e.target.checked })}
+        />
+        Греческие буквы α, β, γ, δ
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={cfg.adaptive}
+          onChange={(e) => edit({ ...cfg, adaptive: e.target.checked })}
+        />
+        Чаще давать трудные темы
+      </label>
+      <small>
+        Учитываются последние шесть задач каждой темы. После ошибки, подсказки
+        или пропуска похожая задача вернётся через 5–10 примеров, если в серии
+        есть место.
+      </small>
+      {level > 1 && (
+        <>
+          <label>
+            Повторение пройденных уровней · {cfg.repeat}%
+            <input
+              aria-label="Доля повторения"
+              type="range"
+              min="0"
+              max="50"
+              step="5"
+              value={cfg.repeat}
+              onChange={(e) => edit({ ...cfg, repeat: +e.target.value })}
+            />
+          </label>
+          <small>
+            Эта часть серии берётся из предыдущих уровней с завершёнными
+            заданиями. На неё не распространяется выбор тем выше.
+          </small>
+        </>
+      )}
+      {!selected.length && <p role="alert">Выбери хотя бы одну тему.</p>}
+      <div className="actions">
+        <button
+          className="primary"
+          disabled={!selected.length}
+          onClick={() =>
+            apply({
+              ...cfg,
+              topics: selected.length === topics.length ? [] : selected,
+            })
+          }
+        >
+          Начать серию
+        </button>
+        <button
+          onClick={() => {
+            edit(defaults);
+            pick(skillsFor(level));
+          }}
+        >
+          Сбросить настройки
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LevelAdvice({
+  name,
+  level,
+  advance,
+}: {
+  name: string;
+  level: number;
+  advance: () => void;
+}) {
+  const [result, set] = useState<ReturnType<typeof mastery> | null>(null);
+  useEffect(() => {
+    let alive = true;
+    events
+      .where("name")
+      .equals(name)
+      .toArray()
+      .then((rows) => {
+        if (alive) set(mastery(groups(rows), level));
+      })
+      .catch(() => set(null));
+    return () => {
+      alive = false;
+    };
+  }, [name, level]);
+  if (!result) return null;
+  return (
+    <article className="advice">
+      <strong>
+        Уровень {level} · {result.solo} из {result.total} самостоятельно
+      </strong>
+      <p>
+        {result.ready
+          ? level === 5
+            ? "Все пять уровней доступны для смешанной контрольной."
+            : "Можно переходить на следующий уровень."
+          : "Ориентир — 18 самостоятельных решений в последних 20 завершённых заданиях этого уровня."}
+      </p>
+      {result.ready && level < 5 && (
+        <button className="primary" onClick={advance}>
+          Перейти на уровень {level + 1}
+        </button>
+      )}
+    </article>
+  );
+}
+function firstTraining() {
+  const s = fresh();
+  return { ...s, plan: makePlan(s.level, s.length, s.seed, defaults, []) };
+}
 function Training({
   name,
   transition = false,
@@ -205,17 +423,22 @@ function Training({
   review?: { skill: string; leave: () => void };
 }) {
   const key = (review ? "review:" : transition ? "bridge:" : "session:") + name;
-  const [state, set] = useState<ReturnType<typeof fresh>>(
+  const [state, set] = useState<ReturnType<typeof fresh> & { plan?: Plan }>(
     () =>
       JSON.parse(localStorage.getItem(key) || "null") ??
-      (transition ? fresh(1, 5) : fresh()),
+      (transition ? fresh(1, 5) : firstTraining()),
   );
   const { level, length, index, hints, solved, attempt, count } = state;
-  const q = review
-    ? similar(level, review.skill, index, state.seed)
-    : transition
-      ? bridge(level - 1, index)
-      : task(level, index, state.seed);
+  const [tuning, configure] = useState(false);
+  const [warning, warn] = useState("");
+  const slot = state.plan?.slots[index];
+  const q = slot
+    ? problem(slot)
+    : review
+      ? similar(level, review.skill, index, state.seed)
+      : transition
+        ? bridge(level - 1, index)
+        : task(level, index, state.seed);
   const [msg, show] = useState<Status | "">(solved ? "ok" : "");
   const field = useRef<MathfieldElement>(null);
   const [failed, fail] = useState(false);
@@ -227,14 +450,37 @@ function Training({
       JSON.stringify(review ? { ...state, skill: review.skill } : state),
     );
   }, [state, key]);
-  function start(l = level, len = length) {
+  async function start(l = level, len = length, config?: Settings) {
     if (
       !done &&
-      (index || attempt || hints || field.current?.value) &&
+      (index || attempt || hints || state.answer || field.current?.value) &&
       !confirm("Начать серию заново? Записи в журнале сохранятся.")
     )
       return;
-    set(fresh(l, len));
+    const next = fresh(l, len);
+    if (transition || review) set(next);
+    else {
+      save(true);
+      try {
+        const base = state.plan?.settings ?? defaults;
+        const options = config ?? {
+          ...base,
+          topics: l === level ? base.topics : [],
+        };
+        const history =
+          options.adaptive || (l > 1 && options.repeat)
+            ? groups(await events.where("name").equals(name).toArray())
+            : [];
+        const plan = makePlan(l, len, next.seed, options, history);
+        set({ ...next, plan });
+        warn("");
+        configure(false);
+      } catch (e) {
+        warn(e instanceof Error ? e.message : "Не удалось составить серию.");
+      } finally {
+        save(false);
+      }
+    }
     show("");
   }
   async function record(status: Entry["status"]) {
@@ -261,6 +507,10 @@ function Training({
     if (!solved) await record("skip");
     set({
       ...state,
+      plan:
+        state.plan && (!solved || hints || attempt > 1)
+          ? retry(state.plan, index, state.seed)
+          : state.plan,
       index: index + 1,
       answer: "",
       solved: false,
@@ -291,6 +541,21 @@ function Training({
     await record(full ? "solution" : "hint");
     set({ ...state, hints: full ? q.steps.length + 1 : hints + 1 });
   }
+  if (tuning)
+    return (
+      <section inert={saving} className="settingsPanel">
+        <Tuning
+          level={level}
+          initial={state.plan?.settings ?? defaults}
+          apply={(options) => start(level, length, options)}
+          cancel={() => {
+            configure(false);
+            warn("");
+          }}
+        />
+        {warning && <p role="alert">{warning}</p>}
+      </section>
+    );
   return (
     <div
       inert={saving}
@@ -353,9 +618,13 @@ function Training({
               ))}
             </select>
           </label>
+          <button className="setup" onClick={() => configure(true)}>
+            Настроить серию
+          </button>
         </aside>
       )}
       <section>
+        {warning && <p role="alert">{warning}</p>}
         {failed && <p role="alert">Не удалось сохранить запись в журнале.</p>}
         {done ? (
           <div className="finish">
@@ -363,6 +632,13 @@ function Training({
             <p>
               С первой попытки без подсказок — {count} из {length}
             </p>
+            {!review && !transition && (
+              <LevelAdvice
+                name={name}
+                level={level}
+                advance={() => start(level + 1)}
+              />
+            )}
             <button className="primary" onClick={() => start()}>
               Ещё одна серия
             </button>
@@ -376,6 +652,15 @@ function Training({
               <small>Самостоятельно · {count}</small>
             </div>
             <progress max={length} value={index + Number(solved)} />
+            {slot && slot.reason !== "normal" && (
+              <p className="reason">
+                {slot.reason === "recap"
+                  ? "Повторение · Уровень " + q.level
+                  : slot.reason === "retry"
+                    ? "Похожее задание"
+                    : "Дополнительная практика"}
+              </p>
+            )}
             {transition && (
               <p className="stage">
                 {

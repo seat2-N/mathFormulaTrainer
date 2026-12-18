@@ -6,8 +6,16 @@ const limit = (): never => {
   throw Error("limit");
 };
 
+export const greekLetters: Record<string, string> = {
+  α: "\\alpha",
+  β: "\\beta",
+  γ: "\\gamma",
+  δ: "\\delta",
+};
 export function parse(input: string): Expr {
   if (input.length > 500) limit();
+  for (const [letter, command] of Object.entries(greekLetters))
+    input = input.replaceAll(command, letter);
   const s = input
     .replace(/\\lparen\b/g, "(")
     .replace(/\\rparen\b/g, ")")
@@ -37,7 +45,7 @@ export function parse(input: string): Expr {
     }
     if (op === "@") return ["/", atom(), atom()];
     if (op === "√") return ["√", atom(), "0"];
-    if (/[a-zA-Z]/.test(op)) return op;
+    if (/[a-zA-Zαβγδ]/.test(op)) return op;
     if (/\d/.test(op)) {
       let n = op;
       while (/\d/.test(s[i] || "")) n += s[i++];
@@ -82,8 +90,12 @@ export function parse(input: string): Expr {
 }
 
 export function latex(e: Expr, prec = 0): string {
-  if (typeof e === "string") return e;
+  if (typeof e === "string") return greekLetters[e] ? greekLetters[e] + " " : e;
   const [op, a, b] = e;
+  if (op === "-" && a === "0") {
+    const body = "-" + latex(b, 2);
+    return prec > 0 ? "(" + body + ")" : body;
+  }
   if (op === "/") return "\\frac{" + latex(a) + "}{" + latex(b) + "}";
   if (op === "√") return "\\sqrt{" + latex(a) + "}";
   if (op === "^") {
@@ -195,10 +207,13 @@ export function check(q: Problem, input: string) {
   try {
     let a = parse(input),
       b = parse(q.answer);
-    const vars: string[] =
-      latex(a)
-        .replace(/\\[a-z]+/g, "")
-        .match(/[a-zA-Z]/g) || [];
+    const symbols = (e: Expr): string[] =>
+      typeof e === "string"
+        ? /^\d/.test(e)
+          ? []
+          : [e]
+        : [...symbols(e[1]), ...symbols(e[2])];
+    const vars = symbols(a);
     if (vars.includes(q.target)) return "target";
     if (vars.some((v) => !q.eq.includes(v))) return "variable";
     if (
@@ -216,7 +231,7 @@ export function check(q: Problem, input: string) {
     if (add(mul(x.n, y.d), mul(y.n, x.d), -1n).size) return "wrong";
     const allowed = q.nonzero.map((s) => rational(parse(s), []).n);
     if (q.positive)
-      for (const v of q.eq.match(/[a-zA-Z]/g) || [])
+      for (const v of q.eq.match(/[a-zA-Zαβγδ]/g) || [])
         allowed.push(new Map([[v, 1n]]));
     for (const d of ds)
       if (!covered(d, allowed)) {
