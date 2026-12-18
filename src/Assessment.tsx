@@ -220,7 +220,13 @@ function Report({
             <MathText s={r.q.eq} /> · Выразить {r.q.target}
           </p>
           <p>
-            Твой ответ — <Answer s={r.input} />
+            {r.status === "skip" ? (
+              "Ответ не введён"
+            ) : (
+              <>
+                Твой ответ <Answer s={r.q.target + "=" + r.input} />
+              </>
+            )}
           </p>
           {r.q.steps.map((s, i) => (
             <p key={i}>{i % 2 ? <Answer s={s} /> : s}</p>

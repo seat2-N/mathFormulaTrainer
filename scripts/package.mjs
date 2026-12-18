@@ -74,5 +74,5 @@ if (
 )
   throw Error("Standalone assets missing");
 mkdirSync("release", { recursive: true });
-write("release/Vyrazi-2.0.1.html", html);
+write("release/Vyrazi-2.0.2.html", html);
 console.log("Offline cache", revision, files.length, "files");

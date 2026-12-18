@@ -24,6 +24,14 @@ test("Диагностика, черновик, проверка после сд
   await click("Сдать работу");
   await expect(page.getByText("Ошибок 1 · Пропущено 9")).toBeVisible();
   await expect(page.locator(".report details")).toHaveCount(10);
+  const first = page.locator(".report details").first();
+  await first.locator("summary").click();
+  const response = first.locator("p").filter({ hasText: "Твой ответ" });
+  await expect(response).not.toContainText("—");
+  await expect(response.locator(".math")).toContainText("=");
+  const skipped = page.locator(".report details").nth(1);
+  await skipped.locator("summary").click();
+  await expect(skipped.getByText("Ответ не введён")).toBeVisible();
   await page
     .getByRole("button", { name: "Повторить", exact: true })
     .first()

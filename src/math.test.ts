@@ -186,3 +186,18 @@ test("Разложение положительного корня и прове
   expect(check(q, "√(2*E)/√(0)")).toBe("zero");
   expect(check({ ...q, positive: false }, "√(2*E)/√(m)")).not.toBe("ok");
 });
+
+test("Вычитаемое в n=d-r требует минуса перед n", () => {
+  const q = {
+    ...task(1, 0, 0),
+    eq: "n=d-r",
+    target: "r",
+    answer: "d-n",
+    nonzero: [],
+    positive: false,
+  };
+  expect(check(q, "n+d")).toBe("wrong");
+  expect(check(q, "-n+d")).toBe("ok");
+  expect(check(q, "−n+d")).toBe("ok");
+  expect(check(q, "d-n")).toBe("ok");
+});
