@@ -381,3 +381,100 @@ aside b {
     min-height: 42px;
   }
 }
+.history {
+  overflow-wrap: anywhere;
+}
+.history label {
+  display: grid;
+  gap: 6px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font-size: 14px;
+  min-width: 0;
+}
+.history input,
+.history select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  background: var(--bg);
+  color: inherit;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  padding: 10px;
+}
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 20px 0 12px;
+}
+.tools,
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.tools button {
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+}
+.stats {
+  border-block: 1px solid var(--line);
+  padding: 18px 0;
+  margin: 20px 0;
+  gap: 10px 24px;
+}
+.backups summary,
+.outcome {
+  font-weight: 650;
+  color: var(--ink);
+}
+.solo,
+.backups summary {
+  color: var(--accent);
+}
+.topic {
+  margin: 5px 0;
+  color: var(--ink);
+  font-size: 16px;
+}
+.original {
+  font-size: 22px;
+  margin-top: 18px;
+}
+.exercise ol {
+  padding-left: 22px;
+}
+.exercise li {
+  margin: 12px 0;
+}
+.exercise li div {
+  padding: 5px 0;
+}
+.exercise time {
+  font-size: 14px;
+  color: var(--muted);
+  margin-right: 8px;
+}
+@media (max-width: 620px) {
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filters label:nth-child(3) {
+    grid-column: 1/-1;
+  }
+  .history .tools button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .history input,
+  .history select {
+    font-size: 14px;
+    padding: 8px 4px;
+  }
+}
